@@ -762,7 +762,11 @@ Describe 'Demo\Invoke-Demo.ps1' {
 			[PSCustomObject]@{ Path = $_.FullName; Hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
 		}
 
-		& (Join-Path $Script:ModuleRoot 'Demo\Invoke-Demo.ps1') *> $null
+		# The run folder is private to this test: a shared one inside the module is disturbed by other runs and by file sync.
+		$Private:RunRoot = Join-Path (Resolve-Path -Path $TestDrive).ProviderPath 'demo'
+		$null = New-Item -ItemType Directory -Path $Private:RunRoot -Force
+		& (Join-Path $Script:ModuleRoot 'Demo\Invoke-Demo.ps1') -RunRoot $Private:RunRoot *> $null
+		Join-Path $Private:RunRoot '_run\PSHygieneGuardBaseline\RepoLint-Baseline.psd1' | Should -Exist
 
 		$Private:After = Get-ChildItem -Path $Private:ExamplesDir -Recurse -File | ForEach-Object {
 			[PSCustomObject]@{ Path = $_.FullName; Hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
@@ -775,7 +779,5 @@ Describe 'Demo\Invoke-Demo.ps1' {
 			$Private:A | Should -Not -BeNullOrEmpty
 			$Private:A.Hash | Should -Be $Private:B.Hash
 		}
-
-		Remove-Item -LiteralPath (Join-Path $Script:ModuleRoot 'Demo\_run') -Recurse -Force -ErrorAction SilentlyContinue
 	}
 }

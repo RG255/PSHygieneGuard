@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1 (2026-12-05 update, no version bump)
+
+- `Demo\Invoke-Demo.ps1` takes `-RunRoot` (default `Demo\`): the folder its `_run` scratch folder is made and wiped in.
+- Tests: the demo test runs in its own TestDrive folder. It failed now and then because it used the fixed `Demo\_run` folder, which a second test run (or file sync) could delete or lock under it: 16 failures in 40 runs made four at a time, the same test each time.
+
 ## 0.1 (2026-11-26 update, no version bump)
 
 - Added `LiveVersion.psd1` (states the live version of the module; read only when no copy sits beside the version folders).

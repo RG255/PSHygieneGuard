@@ -22,15 +22,23 @@
 	by this script - only ever read from, to populate the scratch copy. Re-running this demo,
 	or running it from a read-only clone, must never alter the shipped examples.
 
+	.PARAMETER RunRoot
+	The folder the _run scratch folder is made in (default: Demo\). Only that _run subfolder is wiped.
+
 	.EXAMPLE
 	.\Demo\Invoke-Demo.ps1
+
+	.EXAMPLE
+	.\Demo\Invoke-Demo.ps1 -RunRoot $env:TEMP
 #>
 [CmdletBinding()]
-Param ()
+Param (
+	[ValidateNotNullOrEmpty()][String]$RunRoot = $PSScriptRoot
+)
 
 $ErrorActionPreference = 'Stop'
 $Script:ModuleRoot = Split-Path -Path $PSScriptRoot -Parent
-$Script:RunDir     = Join-Path $PSScriptRoot '_run'
+$Script:RunDir     = Join-Path $RunRoot '_run'
 $Script:GoodSrc    = Join-Path $Script:ModuleRoot 'Examples\Good'
 $Script:BadZip     = Join-Path $Script:ModuleRoot 'Examples\Bad.zip'
 
@@ -102,4 +110,4 @@ $Private:ShippedFiles = Get-ChildItem -Path (Join-Path $Script:ModuleRoot 'Examp
 Write-Host ('  {0} file(s) checked under Examples\ - this script only ever reads from that folder.' -f $Private:ShippedFiles.Count) -ForegroundColor Green
 
 Write-Host ''
-Write-Host '=== Demo complete. Scratch output is in Demo\_run\ - safe to delete any time. ===' -ForegroundColor Magenta
+Write-Host ('=== Demo complete. Scratch output is in {0} - safe to delete any time. ===' -f $Script:RunDir) -ForegroundColor Magenta
