@@ -17,6 +17,8 @@
 		Findings are keyed on RuleName + relative path + function name, NEVER on line number,
 		so ordinary edits above a finding do not resurrect it as "new".
 
+		This check is a heuristic: it finds common mistakes, not a security certification or proof of safety. A clean result does not mean the code is correct or secure.
+
 		.PARAMETER Rule
 		Rules to gate on. Defaults to two that commonly recur (ShouldProcess, plural nouns).
 

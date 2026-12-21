@@ -1,6 +1,6 @@
-# PSHG-TestLivePinLiteral - user guide
+﻿# PSHG-TestLivePinLiteral - user guide
 
-Finds a literal version pin on a module that publishes its live version in a data file.
+Finds a literal version pin on a module that publishes its live version in a data file. It is a heuristic that finds the common mistakes the parser can see, not a certification: a clean result does not prove no stale pin exists.
 
 ## The problem, in thirty seconds
 
@@ -50,9 +50,14 @@ Paths in the report and baseline are relative to `-RepoRoot` (default: the paren
 
 ## Baseline
 
-`-BaselinePath` names a `.psd1` of accepted sites, `@{ Entries = @( 'LivePinLiteral|<relative path>|<Module>|<Kind>' ) }`. A line number is never
+`-BaselinePath` names a `.psd1` of accepted sites, `@{ Entries = @( @{ Key = 'LivePinLiteral|<relative path>|<Module>|<Kind>'; Reason = '...' } ) }` (see below). A line number is never
 part of a key, so editing above a site does not make it new; two sites of the same kind on the same module in one file share one entry.
 `-UpdateBaseline` writes every current site (a BOM file). `-All` also lists the accepted ones.
+
+Every entry needs a reason. The current form is `@{ Entries = @( @{ Key = 'LivePinLiteral|<relative path>|<Module>|<Kind>'; Reason = 'why this pin must stay literal' } ) }`.
+A plain string entry, an empty `Reason` or one starting with `TODO` is **not accepted**: the site is reported as a new one (tagged
+"baseline entry has no reason") and the run fails. `-UpdateBaseline -Reason '...'` writes that reason for every site that has none yet and
+keeps the reason of a site already in the baseline; without `-Reason` a new site gets a `TODO:` placeholder that stays unaccepted until you replace it.
 
 ## What it cannot see
 

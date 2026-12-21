@@ -34,6 +34,8 @@
 		AST parsing would remove this gap at real added complexity, and this checker is only meant to
 		run once, right after a branch, not on every edit).
 
+		This check is a heuristic: it finds common mistakes, not a security certification or proof of safety. A clean result does not mean the code is correct or secure.
+
 		.PARAMETER RootPath
 		Folder containing the module's version subfolders, i.e. the PARENT of `<Module>\<Version>\`.
 		Defaults to the current directory.

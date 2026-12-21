@@ -1,4 +1,4 @@
-# PSHygieneGuard
+﻿# PSHygieneGuard
 
 A PowerShell hygiene toolkit: baseline-gated lint, encoding enforcement, silent-failure
 detection, a portability checker, and a handful of narrow AST-based checkers for defect
@@ -7,6 +7,13 @@ Every function here was built to catch a real, previously-shipped defect - not a
 one.
 
 Built by RG255 with Claude (Anthropic) as a contributor.
+
+## What these checks are (and are not)
+
+Every check here is a **heuristic**: it finds common, previously-seen mistakes by pattern or syntax-tree matching. None of it is a
+security certification or proof of safety. A clean run means "none of these known patterns were found", not "the code is correct or
+secure"; a finding is a lead to judge, and some defects (values built at run time, patterns the checks do not model) are invisible
+to it. Use it alongside review and testing, not instead of them.
 
 ## Why this exists
 
@@ -108,7 +115,7 @@ determines what happens next, never the tool itself.
 | `PSHG-TestJoinPathDriveRoot` | Reports only. Every hit is a bug unless the line carries `# PSHG-OK: JoinPathDriveRoot`. |
 | `PSHG-TestTypographicQuoteEscape` | Reports only. No baseline and no marker: every site is listed on every run. |
 | `PSHG-TestUnescapedLiteral` | Reports only. A lead finder, not a verdict: no baseline and no marker, every site is listed on every run. |
-| `PSHG-TestLivePinLiteral` | Reports only. Baseline-gated (`-BaselinePath`, `-UpdateBaseline` records current sites as accepted); a new site exits 1. |
+| `PSHG-TestLivePinLiteral` | Reports only. Baseline-gated (`-BaselinePath`; `-UpdateBaseline -Reason '...'` records current sites; every baseline entry needs a real reason, an entry without one is not accepted); a new site exits 1. |
 | `PSHG-TestModuleVersionSelfReference` | Reports only. |
 | `PSHG-TestScriptErrorHandling` | Reports only. |
 | `PSHG-InvokeSilentFailureSweep` | Reports only. |

@@ -33,6 +33,8 @@
 		Pester's own Import-Module -Force loads every class together, so any real error is still
 		caught, module-wide.
 
+		This check is a heuristic: it finds common mistakes, not a security certification or proof of safety. A clean result does not mean the code is correct or secure.
+
 		.PARAMETER Path
 		Files or folders. Folders are searched recursively for *.ps1 and *.psm1. Accepts pipeline input.
 

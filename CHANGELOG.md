@@ -1,4 +1,10 @@
-# Changelog
+﻿# Changelog
+
+## 0.1 (2026-12-21 update, no version bump)
+
+- `PSHG-TestLivePinLiteral`: every baseline entry now needs a reason. Entries are `@{ Key = '...'; Reason = '...' }`; a plain string entry, an empty reason or one starting with `TODO` is not accepted (the site is reported as new, tagged "baseline entry has no reason"). New `-Reason` parameter for `-UpdateBaseline`; an existing reason is kept, and a new site without `-Reason` gets a `TODO:` placeholder that stays unaccepted. Behaviour for entries that already have a reason is unchanged. The shipped baseline template is empty, so no existing baseline needs converting.
+- README and the function help state that the checks are heuristics that find common mistakes, not a security certification or proof of safety.
+- Tests: baseline reason cases added to `Tests\PSHygieneGuard.LivePinLiteral.Tests.ps1`.
 
 ## 0.1 (2026-12-05 update, no version bump)
 

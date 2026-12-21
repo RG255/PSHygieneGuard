@@ -92,6 +92,8 @@
 		last working directory rather than the drive root, which is a different, much rarer
 		defect shape this checker does not attempt to judge.
 
+		This check is a heuristic: it finds common mistakes, not a security certification or proof of safety. A clean result does not mean the code is correct or secure.
+
 		.PARAMETER Path
 		File or directory to scan (recurses). Defaults to the current directory.
 

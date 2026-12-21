@@ -28,6 +28,8 @@
 
 		Uses the PowerShell language parser's AST directly - no PSScriptAnalyzer dependency.
 
+		This check is a heuristic: it finds common mistakes, not a security certification or proof of safety. A clean result does not mean the code is correct or secure.
+
 		.PARAMETER Path
 		File or directory to scan (recurses). Defaults to the current directory.
 

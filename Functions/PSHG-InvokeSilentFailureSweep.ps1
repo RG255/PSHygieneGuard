@@ -19,6 +19,8 @@
 		success stream, and that is what this function consumes. If a sweep ever reports a
 		clean sheet across a large tree, disbelieve it and check the stream first.
 
+		This check is a heuristic: it finds common mistakes, not a security certification or proof of safety. A clean result does not mean the code is correct or secure.
+
 		.PARAMETER Path
 		Tree to scan. Defaults to the current directory.
 

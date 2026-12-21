@@ -32,6 +32,8 @@
 		`Private:`-scoped variable inside a closure should ever rely on outer-scope capture - every
 		match is an actual bug, so a clean run means zero findings, not zero NEW findings.
 
+		This check is a heuristic: it finds common mistakes, not a security certification or proof of safety. A clean result does not mean the code is correct or secure.
+
 		.PARAMETER Path
 		File or directory to scan (recurses). Defaults to the current directory.
 

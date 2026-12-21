@@ -25,6 +25,8 @@
 		file. This function refuses to overwrite a non-trivial file with drastically less content
 		than it started with - REFUSED, not silently corrupted.
 
+		This check is a heuristic: it finds common mistakes, not a security certification or proof of safety. A clean result does not mean the code is correct or secure.
+
 		.PARAMETER Path
 		One or more .ps1/.psm1 files. Accepts pipeline input, so a Get-ChildItem sweep works.
 

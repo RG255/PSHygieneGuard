@@ -27,8 +27,13 @@
 		    derived from the running module, not read from the file; -IncludeSelf reports them too, with Self = true.
 
 		Baseline-gated like the other PSHG checks: with -BaselinePath, sites already in the baseline are accepted debt and
-		do not fail the run; a NEW site does. Entries are keyed 'LivePinLiteral|<path relative to RepoRoot>|<Module>|<Kind>',
-		never a line number, so editing above a site does not make it new. -UpdateBaseline records every current site.
+		do not fail the run; a NEW site does. An entry is accepted only when it carries a real reason (see -BaselinePath); an entry
+		without one is reported as 'no reason' and fails like a new site. Entries are keyed 'LivePinLiteral|<path relative to RepoRoot>|<Module>|<Kind>',
+		never a line number, so editing above a site does not make it new. -UpdateBaseline records every current site (existing
+		reasons are kept; a new site gets -Reason, or a TODO placeholder that is not accepted until it is replaced).
+
+		This is a heuristic check: it finds the common literal-pin mistakes the parser can see. It is not a security certification
+		and a clean result is not proof that no stale pin exists.
 
 		Uses the PowerShell language parser only - no PSScriptAnalyzer dependency.
 
@@ -43,10 +48,15 @@
 		Base for the relative paths in the report and the baseline. Default: the parent of ModulesRoot.
 
 		.PARAMETER BaselinePath
-		A .psd1 of accepted sites: @{ Entries = @( 'LivePinLiteral|...' ) }. Without it every site is new.
+		A .psd1 of accepted sites: @{ Entries = @( @{ Key = 'LivePinLiteral|...'; Reason = 'why this pin must stay literal' } ) }.
+		A plain string entry, an empty Reason or one starting with 'TODO' is not accepted (reported as no reason). Without a baseline every site is new.
 
 		.PARAMETER UpdateBaseline
-		Write every current site to -BaselinePath as accepted. Requires -BaselinePath.
+		Write every current site to -BaselinePath. Requires -BaselinePath. Keeps the reason of a site already in the baseline;
+		a new site gets -Reason, or a 'TODO: ...' placeholder that stays unaccepted until it is replaced with a real reason.
+
+		.PARAMETER Reason
+		With -UpdateBaseline: the reason written for every site that has none yet (say why the pin must stay literal).
 
 		.PARAMETER IncludeFrozen
 		Also report sites in frozen version folders.
@@ -90,6 +100,7 @@
 		[String]$RepoRoot,
 		[String]$BaselinePath,
 		[Switch]$UpdateBaseline,
+		[String]$Reason,
 		[Switch]$IncludeFrozen,
 		[Switch]$IncludeSelf,
 		[Switch]$IncludeTests,
@@ -164,13 +175,19 @@
 			}
 
 			# Baseline.
-			$Private:Accepted = [System.Collections.Generic.HashSet[String]]::new([StringComparer]::OrdinalIgnoreCase)
-			If ($BaselinePath -and -not $UpdateBaseline -and (Test-Path -LiteralPath $BaselinePath -PathType Leaf))
+			# Key -> reason ('' when the entry has none); an entry is accepted only with a real reason.
+			$Private:Accepted = [System.Collections.Generic.Dictionary[String, String]]::new([StringComparer]::OrdinalIgnoreCase)
+			If ($BaselinePath -and (Test-Path -LiteralPath $BaselinePath -PathType Leaf))
 			{
 				Try
 				{
 					$Private:B = Import-PowerShellDataFile -LiteralPath $BaselinePath -ErrorAction Stop
-					ForEach ($Private:E in @($Private:B.Entries)) { If ($Private:E) { [void]$Private:Accepted.Add([String]$Private:E) } }
+					ForEach ($Private:E in @($Private:B.Entries))
+					{
+						If (-not $Private:E) { Continue }
+						If ($Private:E -is [System.Collections.IDictionary]) { $Private:Accepted[[String]$Private:E['Key']] = [String]$Private:E['Reason'] }
+						Else { $Private:Accepted[[String]$Private:E] = '' }
+					}
 				}
 				Catch { Write-Host ('NOT CLEAN - the baseline could not be read: {0}' -f $_.Exception.Message) -ForegroundColor Red; $Global:LASTEXITCODE = 2; return }
 			}
@@ -237,7 +254,7 @@
 					$Private:Sites.Add([PSCustomObject]@{
 							File = $Private:Rel; Line = $Private:H.Line; Module = $Private:H.Module; Version = $Private:H.Version
 							Live = $Private:Live[$Private:Key]; Kind = $Private:H.Kind; Frozen = $Private:Frozen; Self = $Private:IsSelf
-							Accepted = $Private:Accepted.Contains($Private:EntryKey); Key = $Private:EntryKey; Text = $Private:H.Text
+							Accepted = (Test-PSHGLivePinReason -Reason $(If ($Private:Accepted.ContainsKey($Private:EntryKey)) { $Private:Accepted[$Private:EntryKey] } Else { '' })); InBaseline = $Private:Accepted.ContainsKey($Private:EntryKey); Key = $Private:EntryKey; Text = $Private:H.Text
 						})
 				}
 			}
@@ -258,11 +275,21 @@
 				$Private:Keys = @($Private:Sorted | ForEach-Object { $_.Key } | Sort-Object -Unique)
 				# Every single-quote variant PowerShell accepts is doubled, so a path containing one cannot end the literal.
 				$Private:QuoteClass = '[''{0}{1}{2}{3}]' -f [char]0x2018, [char]0x2019, [char]0x201A, [char]0x201B
-				$Private:Lines = @('@{', "`tEntries = @(") + @($Private:Keys | ForEach-Object { "`t`t'" + [regex]::Replace($_, $Private:QuoteClass, '$0$0') + "'" }) + @("`t)", '}')
+				$Private:Quote = { Param ($S, $Class) "'" + [regex]::Replace($S, $Class, '$0$0') + "'" }
+				$Private:Placeholder = 'TODO: state why this pin must stay literal'
+				$Private:Lines = @('@{', "`tEntries = @(")
+				ForEach ($Private:K in $Private:Keys)
+				{
+					$Private:Why = If ($Private:Accepted.ContainsKey($Private:K) -and (Test-PSHGLivePinReason -Reason $Private:Accepted[$Private:K])) { $Private:Accepted[$Private:K] } ElseIf (Test-PSHGLivePinReason -Reason $Reason) { $Reason } Else { $Private:Placeholder }
+					$Private:Lines += ("`t`t@{{ Key = {0}; Reason = {1} }}" -f (& $Private:Quote $Private:K $Private:QuoteClass), (& $Private:Quote $Private:Why $Private:QuoteClass))
+				}
+				$Private:Lines += @("`t)", '}')
 				$Private:Text = ($Private:Lines -join "`r`n") + "`r`n"
 				$Private:Bytes = (New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $true).GetPreamble() + [System.Text.Encoding]::UTF8.GetBytes($Private:Text)
 				Write-PSHGFileAtomic -Path $BaselinePath -Bytes $Private:Bytes
 				Write-Host ('Baseline written: {0} entr(ies) -> {1}' -f $Private:Keys.Count, $BaselinePath) -ForegroundColor Green
+				$Private:NoWhy = @($Private:Keys | Where-Object { -not ($Private:Accepted.ContainsKey($_) -and (Test-PSHGLivePinReason -Reason $Private:Accepted[$_])) -and -not (Test-PSHGLivePinReason -Reason $Reason) }).Count
+				If ($Private:NoWhy -gt 0) { Write-Host ('{0} entr(ies) carry a TODO placeholder and stay unaccepted until a real Reason replaces it.' -f $Private:NoWhy) -ForegroundColor Yellow }
 				$Global:LASTEXITCODE = 0; return
 			}
 
@@ -272,6 +299,7 @@
 			{
 				$Private:Tags = @()
 				If ($Private:S.Accepted) { $Private:Tags += 'accepted' }
+				If ($Private:S.InBaseline -and -not $Private:S.Accepted) { $Private:Tags += 'baseline entry has no reason' }
 				If ($Private:S.Frozen) { $Private:Tags += 'frozen' }
 				If ($Private:S.Self) { $Private:Tags += 'self' }
 				$Private:TagText = If ($Private:Tags.Count -gt 0) { ' (' + ($Private:Tags -join ', ') + ')' } Else { '' }
@@ -296,6 +324,16 @@
 			$Global:LASTEXITCODE = 2; return
 		}
 	}
+}
+
+# Private helper (dot-sourced with the module, not exported): true when a baseline reason is real text, not empty or a TODO placeholder.
+Function Test-PSHGLivePinReason
+{
+	[CmdletBinding()]
+	Param ([AllowNull()][AllowEmptyString()][String]$Reason)
+
+	Try { return (-not [String]::IsNullOrWhiteSpace($Reason) -and $Reason.Trim() -notmatch '^(?i)TODO\b') }
+	Catch { Write-Verbose ('Test-PSHGLivePinReason: {0}' -f $_.Exception.Message); return $false }
 }
 
 # Private helper (dot-sourced with the module, not exported): the module name and literal version when a command is

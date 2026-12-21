@@ -45,6 +45,8 @@
 		    or passed inline - that parameter's OWN documented contract wants the bare letter, so
 		    trimming is REQUIRED, not assumed. Confirmed against real code.
 		Two further real, hand-verified-safe cases were found but deliberately NOT automated - see
+		This check is a heuristic: it finds common mistakes, not a security certification or proof of safety. A clean result does not mean the code is correct or secure.
+
 		.NOTES "Why two known-safe hits still report as plain trim-colon".
 
 		CONSISTENCY IS THE LOAD-BEARING ASSUMPTION, not variable naming. These sub-classifications

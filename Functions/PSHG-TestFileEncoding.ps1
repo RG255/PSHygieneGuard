@@ -26,6 +26,8 @@
 		`. $file` dot-source leaves a literal U+FEFF glued to the first token, which fails at RUNTIME
 		with CommandNotFoundException while every static check stays silent.
 
+		This check is a heuristic: it finds common mistakes, not a security certification or proof of safety. A clean result does not mean the code is correct or secure.
+
 		.PARAMETER Path
 		Repo root, folder, or individual files. Defaults to the current directory.
 

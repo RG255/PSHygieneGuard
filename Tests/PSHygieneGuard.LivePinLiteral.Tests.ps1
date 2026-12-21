@@ -142,11 +142,11 @@ Open-MyElevatedSession -ModuleName VaultTools -ModuleVersion $v
 			$B = & $Script:NewTree
 			$null = & $Script:Scan $B 'Tools\f.ps1' "Import-Module NamedPipe -RequiredVersion 0.18`r`nImport-Module VaultTools -RequiredVersion 0.7"
 			$Base = Join-Path $B 'base.psd1'
-			$null = PSHG-TestLivePinLiteral -Path $B -ModulesRoot (Join-Path $B 'Modules') -BaselinePath $Base -UpdateBaseline -Quiet 6>$null
+			$null = PSHG-TestLivePinLiteral -Path $B -ModulesRoot (Join-Path $B 'Modules') -BaselinePath $Base -UpdateBaseline -Reason 'accepted for the test' -Quiet 6>$null
 			$Global:LASTEXITCODE | Should -Be 0
 			$Bytes = [System.IO.File]::ReadAllBytes($Base)
 			($Bytes[0..2] -join ',') | Should -Be '239,187,191'
-			$Entries = (Import-PowerShellDataFile -LiteralPath $Base).Entries
+			$Entries = @((Import-PowerShellDataFile -LiteralPath $Base).Entries | ForEach-Object { $_.Key })
 			$Entries.Count | Should -Be 2
 			$Entries | Should -Contain 'LivePinLiteral|Tools\f.ps1|NamedPipe|Import'
 			($Entries -join ' ') | Should -Not -Match ':\d+'
@@ -165,9 +165,9 @@ Open-MyElevatedSession -ModuleName VaultTools -ModuleVersion $v
 			$Name = 'Ray' + [string][char]0x2019 + 's it' + [string][char]39 + 's.ps1'
 			$null = & $Script:Scan $B ('Tools\' + $Name) 'Import-Module NamedPipe -RequiredVersion 0.18'
 			$Base = Join-Path $B 'base.psd1'
-			$null = PSHG-TestLivePinLiteral -Path $B -ModulesRoot (Join-Path $B 'Modules') -BaselinePath $Base -UpdateBaseline -Quiet 6>$null
+			$null = PSHG-TestLivePinLiteral -Path $B -ModulesRoot (Join-Path $B 'Modules') -BaselinePath $Base -UpdateBaseline -Reason 'accepted for the test' -Quiet 6>$null
 			$Global:LASTEXITCODE | Should -Be 0
-			(Import-PowerShellDataFile -LiteralPath $Base).Entries | Should -Contain ('LivePinLiteral|Tools\{0}|NamedPipe|Import' -f $Name)
+			@((Import-PowerShellDataFile -LiteralPath $Base).Entries | ForEach-Object { $_.Key }) | Should -Contain ('LivePinLiteral|Tools\{0}|NamedPipe|Import' -f $Name)
 			$null = PSHG-TestLivePinLiteral -Path $B -ModulesRoot (Join-Path $B 'Modules') -BaselinePath $Base -Quiet 6>$null
 			$Global:LASTEXITCODE | Should -Be 0
 		}
@@ -177,10 +177,36 @@ Open-MyElevatedSession -ModuleName VaultTools -ModuleVersion $v
 			$null = PSHG-TestLivePinLiteral -Path $B -ModulesRoot (Join-Path $B 'Modules') -UpdateBaseline -Quiet 6>$null
 			$Global:LASTEXITCODE | Should -Be 2
 			$Base = Join-Path $B 'base.psd1'
-			$null = PSHG-TestLivePinLiteral -Path $B -ModulesRoot (Join-Path $B 'Modules') -BaselinePath $Base -UpdateBaseline -Quiet 6>$null
+			$null = PSHG-TestLivePinLiteral -Path $B -ModulesRoot (Join-Path $B 'Modules') -BaselinePath $Base -UpdateBaseline -Reason 'accepted for the test' -Quiet 6>$null
 			$S = @(PSHG-TestLivePinLiteral -Path $B -ModulesRoot (Join-Path $B 'Modules') -BaselinePath $Base -All -PassThru -Quiet 6>$null)
 			$S.Count | Should -Be 1
 			$S[0].Accepted | Should -BeTrue
+		}
+		It 'an entry without a reason (plain string, empty or TODO) is not accepted; one with a reason is, and -UpdateBaseline keeps it' {
+			$B = & $Script:NewTree
+			$null = & $Script:Scan $B 'Tools\f.ps1' 'Import-Module NamedPipe -RequiredVersion 0.18'
+			$Base = Join-Path $B 'base.psd1'
+			$Key = 'LivePinLiteral|Tools\f.ps1|NamedPipe|Import'
+			foreach ($Entry in @("'$Key'", "@{ Key = '$Key'; Reason = '' }", "@{ Key = '$Key'; Reason = 'TODO: later' }")) {
+				Set-Content -LiteralPath $Base -Value "@{ Entries = @( $Entry ) }"
+				$null = PSHG-TestLivePinLiteral -Path $B -ModulesRoot (Join-Path $B 'Modules') -BaselinePath $Base -Quiet 6>$null
+				$Global:LASTEXITCODE | Should -Be 1
+			}
+			Set-Content -LiteralPath $Base -Value "@{ Entries = @( @{ Key = '$Key'; Reason = 'must stay literal: pinned to a signed build' } ) }"
+			$null = PSHG-TestLivePinLiteral -Path $B -ModulesRoot (Join-Path $B 'Modules') -BaselinePath $Base -Quiet 6>$null
+			$Global:LASTEXITCODE | Should -Be 0
+			$null = PSHG-TestLivePinLiteral -Path $B -ModulesRoot (Join-Path $B 'Modules') -BaselinePath $Base -UpdateBaseline -Reason 'other' -Quiet 6>$null
+			(Import-PowerShellDataFile -LiteralPath $Base).Entries[0].Reason | Should -Be 'must stay literal: pinned to a signed build'
+		}
+		It '-UpdateBaseline without -Reason writes a TODO placeholder that stays unaccepted' {
+			$B = & $Script:NewTree
+			$null = & $Script:Scan $B 'Tools\f.ps1' 'Import-Module NamedPipe -RequiredVersion 0.18'
+			$Base = Join-Path $B 'base.psd1'
+			$null = PSHG-TestLivePinLiteral -Path $B -ModulesRoot (Join-Path $B 'Modules') -BaselinePath $Base -UpdateBaseline -Quiet 6>$null
+			$Global:LASTEXITCODE | Should -Be 0
+			(Import-PowerShellDataFile -LiteralPath $Base).Entries[0].Reason | Should -Match '^TODO'
+			$null = PSHG-TestLivePinLiteral -Path $B -ModulesRoot (Join-Path $B 'Modules') -BaselinePath $Base -Quiet 6>$null
+			$Global:LASTEXITCODE | Should -Be 1
 		}
 		It 'an unreadable baseline is exit 2, never a pass' {
 			$B = & $Script:NewTree

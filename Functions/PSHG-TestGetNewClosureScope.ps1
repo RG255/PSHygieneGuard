@@ -51,6 +51,8 @@
 		baseline mechanism either way - review findings directly each time, without an
 		"always trust every finding" guarantee.
 
+		This check is a heuristic: it finds common mistakes, not a security certification or proof of safety. A clean result does not mean the code is correct or secure.
+
 		.PARAMETER Path
 		File or directory to scan (recurses). Defaults to the current directory.
 

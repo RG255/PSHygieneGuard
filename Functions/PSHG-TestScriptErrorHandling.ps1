@@ -50,6 +50,8 @@
 	    collector function bodies are copied out of the target and run in the current session, so
 	    use it only on files you trust. The static scan never runs the target.
 
+	    This check is a heuristic: it finds common mistakes, not a security certification or proof of safety. A clean result does not mean the code is correct or secure.
+
 	    .PARAMETER Path
 	    The .ps1 to audit. Accepts pipeline input, so a Get-ChildItem sweep works.
 
